@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Digital valuation and CO attainment</title>
+<meta name="claude:search" content="A tool for teachers that values scanned or photographed term-test answer scripts. The teacher sets up questions with maximum marks and course outcomes, uploads each student's script as a PDF or photos, lets AI propose marks per question with reasons, checks and confirms them, and downloads an Excel sheet of question-wise marks with CO attainment. Purple and white exam-office style tool with a four-step stepper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f9,#120c18);--card:light-dark(#fff,#1c1424);--ink:light-dark(#1d1626,#eee9f5);--mut:light-dark(#625a6e,#b0a6bf);--line:light-dark(#e3ddec,#33283f);--pur:#3A1D64;--pur2:light-dark(#3A1D64,#c2a9f2);--mag:#9D1D59;--mag2:light-dark(#9D1D59,#f08ab8);--soft:light-dark(#efe9f7,#291e35);--ok:light-dark(#1d7a48,#5fd39a);--warn:light-dark(#9a6200,#f2b84b);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:9px 14px;min-height:44px;font-weight:700}
+button.pri{background:var(--pur);border-color:var(--pur);color:#fff}button.acc{background:var(--mag);border-color:var(--mag);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
+:focus-visible{outline:3px solid var(--mag2);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pur);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-top:16px;padding-bottom:14px}
+header h1{font-size:clamp(22px,3.2vw,32px);font-weight:800}
+header p{margin:2px 0 0;color:#d9cdef;font-size:14px}
+.hbtn{background:#ffffff1a;border-color:#ffffff55;color:#fff;font-size:14px;min-height:40px}
+.steps{display:flex;gap:6px;overflow-x:auto;padding:0 18px 0;max-width:1240px;margin:0 auto}
+.step{flex:none;background:transparent;border:0;border-bottom:4px solid transparent;border-radius:0;color:#d9cdef;padding:10px 12px;font-size:15px}
+.step[aria-selected=true]{color:#fff;border-bottom-color:#f08ab8}
+.step b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ffffff22;margin-right:6px;font-size:13px}
+#msg{min-height:22px;font-size:14px;padding:8px 0;color:var(--mag2);font-weight:600}
+</style>
+<header>
+ <div class="wrap">
+  <div><h1>Digital valuation &amp; CO attainment</h1><p id="hsub">Upload answer scripts, let AI propose marks, verify, and export question-wise marks with CO attainment.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <button class="hbtn" id="bDemo">Load demo course</button>
+   <label class="hbtn" style="display:inline-flex;align-items:center;border:1px solid #ffffff55;border-radius:10px;padding:0 14px;cursor:pointer;font-weight:700">Open project<input type="file" id="fProj" accept=".json" hidden></label>
+   <button class="hbtn" id="bSave">Save project</button>
+   <button class="hbtn" id="bNew">New</button>
+  </div>
+ </div>
+ <nav class="steps" role="tablist" id="steps">
+  <button class="step" role="tab" data-t="setup" aria-selected="true"><b>1</b>Questions &amp; COs</button>
+  <button class="step" role="tab" data-t="students" aria-selected="false"><b>2</b>Scan &amp; upload</button>
+  <button class="step" role="tab" data-t="value" aria-selected="false"><b>3</b>Evaluate &amp; enter marks</button>
+  <button class="step" role="tab" data-t="results" aria-selected="false"><b>4</b>Download</button>
+ </nav>
+</header>
+<main class="wrap">
+<div id="msg" role="status" aria-live="polite"></div>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{font-size:20px;margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+table.t th{font-size:12px;color:var(--mut);font-weight:700}
+table.t input,table.t textarea,table.t select{width:100%;padding:6px 8px}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--soft);color:var(--pur2)}
+.p-none{background:light-dark(#f1f1f1,#2a2a2a);color:var(--mut)}.p-up{background:light-dark(#e8f0fb,#1d2a3d);color:light-dark(#1f4f8a,#9cc3f5)}
+.p-ai{background:light-dark(#fff2d6,#3a2c10);color:var(--warn)}.p-ver{background:light-dark(#e2f5ea,#123222);color:var(--ok)}
+</style>
+<section id="t-setup">
+ <div class="card">
+  <h2>Course and test</h2>
+  <div class="grid2">
+   <label class="f">Course code<input id="c_code"></label>
+   <label class="f">Course title<input id="c_name"></label>
+   <label class="f">Programme / semester<input id="c_prog"></label>
+   <label class="f">Test<input id="c_test" placeholder="Term Test 1"></label>
+   <label class="f">Date<input id="c_date" type="date"></label>
+   <label class="f">Faculty<input id="c_fac"></label>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Questions, maximum marks and CO mapping</h2>
+  <p class="hint">One row per question or sub-question as numbered on the paper (1a, 1b, 2 …). Map each to its CO (CO1, or CO1,CO2 if it serves two). The marking scheme helps the AI mark the way you would.</p>
+  <div class="scroll"><table class="t" id="qTab"><thead><tr><th style="width:70px">Q no.</th><th style="width:70px">Max</th><th style="width:100px">CO(s)</th><th style="width:70px">Bloom</th><th>Question</th><th>Marking scheme / model answer</th><th style="width:44px"></th></tr></thead><tbody></tbody></table></div>
+  <div class="row" style="margin-top:10px"><button id="bAddQ">+ Add question</button><span class="hint" id="qTot" style="margin:0"></span></div>
+ </div>
+ <div class="grid2" style="align-items:start">
+  <div class="card">
+   <h2>Course outcomes</h2>
+   <p class="hint">Filled in from the mapping above. Add the CO statements if you want them in the Excel.</p>
+   <div id="coList"></div>
+  </div>
+  <div class="card">
+   <h2>CO attainment rule</h2>
+   <div class="grid2">
+    <label class="f">A student attains a CO at (% of CO marks)<input id="g_thr" type="number" min="0" max="100" step="1"></label>
+    <label class="f">Level 3 if at least (% of students)<input id="g_l3" type="number" min="0" max="100" step="1"></label>
+    <label class="f">Level 2 if at least (% of students)<input id="g_l2" type="number" min="0" max="100" step="1"></label>
+    <label class="f">Level 1 if at least (% of students)<input id="g_l1" type="number" min="0" max="100" step="1"></label>
+    <label class="f">Target level<select id="g_tgt"><option>1</option><option>2</option><option>3</option></select></label>
+   </div>
+   <p class="hint">Unattempted questions (NA) are left out of that student's CO percentage, so choice questions are handled fairly.</p>
+  </div>
+ </div>
+ <div class="card">
+  <h2>AI marking</h2>
+  <p id="aiState" class="hint" style="font-size:15px;color:var(--ink)"></p>
+  <div id="apiBox" class="grid2" hidden>
+   <label class="f">Anthropic API key<input id="a_key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+   <label class="f">Model<input id="a_model"></label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" id="a_rem"> Remember key on this computer</label>
+  </div>
+  <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="a_care"> Careful mode (slower, for long or hard-to-read scripts)</label>
+  <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="g_blind"> Anonymous valuation: evaluators see only script codes (S001, S002 …), not USN or name, until the Excel is downloaded</label>
+  <p class="hint">Scripts are sent only to Claude for marking. Everything else stays in this browser. Every AI mark is a proposal: confirm or change it before the script counts as valued.</p>
+ </div>
+ <div class="card">
+  <h2>Question paper (optional)</h2>
+  <p class="hint">Upload the question paper if you did not type the questions above; the AI reads it along with each script.</p>
+  <div class="row"><label class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--pur);color:#fff;font-weight:700;cursor:pointer">Upload question paper<input type="file" id="fQP" accept=".pdf,image/*" multiple hidden></label><span id="qpInfo" class="hint" style="margin:0"></span><button id="bQPclr">Remove</button></div>
+ </div>
+</section>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:var(--soft)}
+.drop.over{border-color:var(--mag2)}
+</style>
+<section id="t-students" hidden>
+ <div class="card">
+  <h2>Class list</h2>
+  <p class="hint">Paste one script per line: <b>USN (or booklet / dummy number), Name</b>. Copying two columns from Excel works too. Name is optional.</p>
+  <textarea id="paste" rows="4" style="width:100%" placeholder="1MS23ME001, Asha R&#10;1MS23ME002, Bharath K"></textarea>
+  <div class="row" style="margin-top:8px"><button class="pri" id="bAddS">Add students</button></div>
+ </div>
+ <div class="card">
+  <h2>Upload scanned scripts</h2>
+  <div class="drop" id="drop">
+   <p style="margin:0 0 8px;font-weight:700">Drop all scripts here, or choose files</p>
+   <p class="hint" style="margin:0 0 10px">Name each scanned file after the USN or booklet number (1MS23ME001.pdf, or 1MS23ME001_p1.jpg, 1MS23ME001_p2.jpg …). PDF, JPG and PNG. Files are matched to students automatically; unknown USNs are added as new students.</p>
+   <label style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--mag);color:#fff;font-weight:700;cursor:pointer">Choose files<input type="file" id="fBulk" accept=".pdf,image/*" multiple hidden></label>
+   <p id="upProg" class="hint" style="margin:8px 0 0"></p>
+  </div>
+ </div>
+ <div class="card">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Students <span id="sCount" class="pill"></span></h2></div>
+  <div class="scroll"><table class="t" id="sTab"><thead><tr><th>#</th><th>USN</th><th>Name</th><th>Pages</th><th>Status</th><th style="width:250px"></th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+
+<style>
+.vgrid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px}
+@media(max-width:900px){.vgrid{grid-template-columns:minmax(0,1fr)}}
+.slist{max-height:70vh;overflow:auto;padding:0;margin:0;list-style:none}
+.slist li button{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:8px;font-weight:600;font-size:14px;min-height:44px}
+.slist li button[aria-current=true]{background:var(--soft)}
+.view{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:1100px){.view{grid-template-columns:minmax(0,1fr)}}
+.pager{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pager button{min-height:36px;padding:4px 10px;font-size:13px}
+.pager button[aria-pressed=true]{background:var(--pur);color:#fff;border-color:var(--pur)}
+.pimg{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+.mt td{vertical-align:middle}
+.mt input[type=number]{width:74px}
+.fb{font-size:12px;color:var(--mut);display:block;margin-top:2px}
+.conf{font-size:11px;font-weight:700}
+.bar{height:8px;background:var(--soft);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mag2)}
+</style>
+<section id="t-value" hidden>
+ <div class="card">
+  <div class="row" style="justify-content:space-between">
+   <div><h2 style="margin:0">Evaluate &amp; enter marks</h2><p class="hint" id="vSum" style="margin:4px 0 0"></p></div>
+   <div class="row"><button class="acc" id="bAiAll">AI-mark all unmarked scripts</button><button id="bStop" hidden>Stop</button></div>
+  </div>
+  <div class="bar" style="margin-top:10px"><i id="vBar" style="width:0"></i></div>
+  <p id="aiProg" class="hint" style="margin:6px 0 0"></p>
+ </div>
+ <div class="vgrid">
+  <div class="card" style="padding:8px"><ul class="slist" id="vList"></ul></div>
+  <div class="card" id="vPane"></div>
+ </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:30px;line-height:1.1;color:var(--pur2)}.kpi span{font-size:13px;color:var(--mut)}
+.done{background:var(--pur);color:#fff;border-radius:14px;padding:16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cobar{display:grid;grid-template-columns:70px minmax(0,1fr) 120px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.cotrack{position:relative;height:22px;background:var(--soft);border-radius:6px;overflow:hidden}
+.cotrack i{display:block;height:100%}
+.cotrack s{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.45}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<section id="t-results" hidden>
+ <div id="doneBanner" class="done" hidden><div><b style="font-size:18px">All scripts are valued.</b><div style="font-size:14px;color:#ddd0f3">The question-wise marks and CO attainment are ready.</div></div><button class="acc" id="bXls2">Download Excel</button></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="card">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">CO attainment</h2><button class="pri" id="bXls">Download Excel</button></div>
+  <p class="hint" id="coRule"></p>
+  <div id="coBars"></div>
+  <div class="scroll" style="margin-top:10px"><table class="t stack" id="coTab"></table></div>
+ </div>
+ <div class="card">
+  <h2>Question-wise marks</h2>
+  <div class="scroll"><table class="t" id="mTab"></table></div>
+ </div>
+</section>
+</main>
+<footer style="background:var(--pur);color:#d9cdef;font-size:13px;margin-top:20px"><div class="wrap" style="padding:14px 18px">Works on claude.ai with your Claude account, or as a downloaded file with an Anthropic API key, or without AI by typing marks. Data stays in this browser; use Save project to move it between computers (scripts are not included in the project file).</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+const msg=t=>{$('msg').textContent=t};
+const KEY='ttv.v1';
+const blank=()=>({v:1,course:{code:'',name:'',prog:'',test:'Term Test 1',date:'',fac:''},qs:[{id:uid(),q:'1a',max:5,cos:'CO1',bl:'',text:'',rub:''}],coText:{},cfg:{thr:60,l3:70,l2:60,l1:50,tgt:2,model:'claude-sonnet-5-5',care:false},students:[],qp:0});
+let st=blank(), tab='setup', cur=null, sample=null, sLimits=null, dl=null, stopFlag=false, busy=false;
+
+/* ---------- storage ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('ttv-pages',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+const mem=new Map();
+async function putPage(k,blob){mem.set(k,blob);try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('p','readwrite');t.objectStore('p').put(blob,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+async function getPage(k){if(mem.has(k))return mem.get(k);try{const d=await db();const b=await new Promise((res,rej)=>{const g=d.transaction('p').objectStore('p').get(k);g.onsuccess=()=>res(g.result);g.onerror=()=>rej(g.error)});if(b)mem.set(k,b);return b||null}catch(e){return null}}
+async function delPages(prefix,n){for(let i=0;i<n;i++){const k=prefix+i;mem.delete(k);try{const d=await db();d.transaction('p','readwrite').objectStore('p').delete(k)}catch(e){}}}
+
+/* ---------- file -> page images ---------- */
+if(window.pdfjsLib){try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}}
+const toJpeg=c=>new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
+async function fileToPages(f){
+ const out=[];
+ if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
+  if(!window.pdfjsLib)throw new Error('PDF reader did not load – check the internet connection');
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const sc=Math.min(2.2,1500/v0.width);const vp=pg.getViewport({scale:sc});
+   const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;out.push(await toJpeg(c))}
+ }else{
+  const bmp=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(f));const k=Math.min(1,1700/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);out.push(await toJpeg(c))}
+ return out}
+
+/* ---------- derived ---------- */
+const norm=x=>String(x??'').toLowerCase().replace(/^\s*q(uestion)?\.?\s*/,'').replace(/[^a-z0-9]/g,'');
+const qLab=q=>String(q.q??'').trim().replace(/^q(uestion)?\.?\s*/i,'');
+const cosOf=q=>String(q.cos||'').toUpperCase().split(/[,;\s]+/).filter(Boolean);
+const allCOs=()=>[...new Set(st.qs.flatMap(cosOf))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const maxTot=()=>st.qs.reduce((s,q)=>s+(+q.max||0),0);
+const fin=(s,q)=>{const m=s.marks?.[q.id];if(!m)return null;return m.m===undefined||m.m===null||m.m===''?null:m.m};
+function studentTotal(s){let t=0;for(const q of st.qs){const v=fin(s,q);if(typeof v==='number')t+=v}return t}
+function compute(){
+ const cos=allCOs(),c=st.cfg,rows=[];
+ const included=st.students.filter(s=>s.status==='ai'||s.status==='verified');
+ for(const co of cos){const qs=st.qs.filter(q=>cosOf(q).includes(co));let att=0,ok=0,sumPct=0;const per={};
+  for(const s of included){let got=0,mx=0;for(const q of qs){const v=fin(s,q);if(v==='NA'||v===null)continue;got+=v;mx+=+q.max}
+   if(mx>0){const p=got/mx*100;per[s.id]=p;att++;sumPct+=p;if(p>=c.thr)ok++}}
+  const pctS=att?ok/att*100:0;const lvl=!att?0:pctS>=c.l3?3:pctS>=c.l2?2:pctS>=c.l1?1:0;
+  rows.push({co,qs,max:qs.reduce((a,q)=>a+(+q.max),0),avg:att?sumPct/att:0,att,ok,pctS,lvl,met:lvl>=c.tgt,per})}
+ return rows}
+
+/* ---------- AI engine ---------- */
+let sessionKey='';try{sessionKey=localStorage.getItem('ttv.key')||''}catch(e){}
+const inArtifact=()=>!!(window.claude&&window.claude.use);
+let aiChecked=!window.claude?.use;
+(async()=>{try{if(window.claude?.use){sample=await window.claude.use('sample');if(sample)sLimits=await sample.limits().catch(()=>null);dl=await window.claude.use('downloads')}}catch(e){}aiChecked=true;renderAiState();if(tab==='value')renderVPane()})();
+function engine(){if(sample&&sLimits?.images)return'claude';if((sessionKey||'').startsWith('sk-'))return'api';return'none'}
+function renderAiState(){
+ const e=engine();
+ if(!aiChecked){$('apiBox').hidden=true;$('aiState').innerHTML='Connecting to Claude…';$('bAiAll').disabled=true;return}
+ $('apiBox').hidden=(sample&&sLimits?.images)?true:false;
+ $('aiState').innerHTML=e==='claude'?'<b style="color:var(--ok)">Ready:</b> AI marking uses your Claude account (you will be asked to allow it on first use).':e==='api'?'<b style="color:var(--ok)">Ready:</b> AI marking uses your Anthropic API key.':(sample&&!sLimits?.images)?'<b style="color:var(--warn)">AI marking is not available here.</b> You can still type marks for each script.':'<b style="color:var(--warn)">Add an Anthropic API key to turn on AI marking.</b> Without it, type marks for each script while viewing it.';
+ $('bAiAll').disabled=e==='none';
+}
+function buildPrompt(s,pageFrom,pageTo,nQP,partial){
+ const c=st.course;
+ const ql=st.qs.map(q=>`- Q${qLab(q)} | max ${q.max} | ${q.cos||'-'}${q.bl?' | '+q.bl:''}\n  Question: ${q.text||'(see question paper)'}\n  Marking scheme: ${q.rub||'(use standard academic judgement)'}`).join('\n');
+ return `You are an experienced university examiner valuing a handwritten ${c.test||'term test'} answer script for ${c.code||''} ${c.name||''}.
+${nQP?`The first ${nQP} image(s) are the QUESTION PAPER. The remaining images are`:'The images are'} pages ${pageFrom}–${pageTo} of ONE student's answer script, in order${partial?' (only part of the script; other pages are valued separately)':''}.
+
+QUESTIONS (id | max marks | CO | level):
+${ql}
+
+HOW TO VALUE
+1. Find each answer by the question number the student wrote. Answers may be out of order or continue on the next page.
+2. Read the handwriting carefully, including working, diagrams, units and final answers.
+3. Award marks against the marking scheme. Partial credit is allowed in steps of 0.5. Never exceed the maximum. Do not reward length or restating the question.
+4. If an answer for a question is not on these pages, set "attempted": false and "marks": 0.
+5. "feedback": at most 25 words saying why the marks were given or lost.
+6. "confidence": 0 to 1, lower when handwriting is unclear or you are unsure of the answer's location.
+7. If the student wrote a USN/roll number on the script, give it in "usn_on_script".
+
+Reply with only this JSON:
+{"usn_on_script":"","answers":[{"q":"${qLab(st.qs[0]||{q:'1a'})}","attempted":true,"marks":0,"confidence":0.9,"feedback":""}],"notes":""}
+Include one entry for every question listed above, and write "q" exactly as listed after the letter Q (for example "${qLab(st.qs[0]||{q:'1a'})}").`}
+const b64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(b)});
+function parseJSON(t){t=String(t).replace(/```json|```/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}
+async function callAI(prompt,imgs,signal){
+ const e=engine();
+ if(e==='claude'){return await sample.json(prompt,{images:imgs,modelTier:st.cfg.care?'complex':'default',cache:false,signal})}
+ if(e==='api'){
+  const content=[];for(const b of imgs)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(b)}});content.push({type:'text',text:prompt});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':sessionKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:st.cfg.model||'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content}]})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:'api',message:j?.error?.message||('HTTP '+r.status)};
+  return parseJSON((j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join(''))}
+ throw{code:'none',message:'AI marking is not set up'}}
+let ctl=null;
+async function aiMark(s){
+ if(!s.pages){s.aiErr='No script uploaded for this student.';return false}
+ const maxImg=engine()==='claude'?(sLimits?.images?.maxCount||5):20;
+ const qp=[];for(let i=0;i<st.qp;i++){const b=await getPage('qp:'+i);if(b)qp.push(b)}
+ const qpUse=qp.slice(0,Math.max(0,Math.min(qp.length,maxImg-2)));
+ const per=Math.max(1,maxImg-qpUse.length);
+ const pages=[];for(let i=0;i<s.pages;i++){const b=await getPage(s.id+':'+i);if(b)pages.push(b)}
+ if(!pages.length){s.aiErr='The scanned pages are not in this browser any more – upload the script again in step 2.';save();return false}
+ const chunks=[];for(let i=0;i<pages.length;i+=per)chunks.push([i,pages.slice(i,i+per)]);
+ const res={};let usn='',notes=[],split=chunks.length>1;
+ for(const [start,imgs] of chunks){
+  ctl=new AbortController();
+  const out=await callAI(buildPrompt(s,start+1,start+imgs.length,qpUse.length,split),[...qpUse,...imgs],ctl.signal);
+  if(!out||!Array.isArray(out.answers))throw{code:'invalid_json',message:'The AI reply had no marks'};
+  if(out?.usn_on_script)usn=String(out.usn_on_script);if(out?.notes)notes.push(String(out.notes));
+  for(const a of (out?.answers||[])){const id=norm(a.q);const q=st.qs.find(x=>norm(x.q)===id);if(!q)continue;
+   const mk=Math.max(0,Math.min(+q.max,Math.round((+a.marks||0)*2)/2));const prev=res[q.id];
+   const cand={att:a.attempted!==false,mk,conf:Math.max(0,Math.min(1,+a.confidence||0)),fb:String(a.feedback||'').slice(0,240)};
+   if(!prev||(cand.att&&(!prev.att||cand.mk>prev.mk)))res[q.id]=cand}}
+ s.marks=s.marks||{};
+ for(const q of st.qs){const r=res[q.id]||{att:false,mk:0,conf:0,fb:'Not found by AI'};const m=s.marks[q.id]||{};
+  m.ai=r.att?r.mk:'NA';if(m.absent){m.absent=false}m.conf=r.conf;m.fb=r.fb+(split?' (script valued in parts)':'');if(!m.edited)m.m=m.ai;s.marks[q.id]=m}
+ s.usnSeen=usn;s.aiNote=notes.join(' ');s.aiErr='';s.status='ai';s.aiAt=new Date().toLocaleString();
+ save();return true}
+function errText(e){const c=e?.code;return c==='not_granted'?'Claude access was not allowed for this page.':c==='rate_limited'?'Claude usage limit reached – wait a little and try again.':c==='cancelled'||e?.name==='AbortError'?'Stopped.':c==='invalid_json'?'The AI reply could not be read – try again.':c==='image_rejected'?'A page image was rejected – re-scan it.':(e?.message||'AI marking failed')}
+
+/* ---------- render: setup ---------- */
+function bindCourse(){[['c_code','code'],['c_name','name'],['c_prog','prog'],['c_test','test'],['c_date','date'],['c_fac','fac']].forEach(([id,k])=>{$(id).value=st.course[k]||''});
+ [['g_thr','thr'],['g_l3','l3'],['g_l2','l2'],['g_l1','l1'],['g_tgt','tgt']].forEach(([id,k])=>{$(id).value=st.cfg[k]});$('g_blind').checked=!!st.cfg.blind;$('a_model').value=st.cfg.model||'claude-sonnet-5-5';$('a_care').checked=!!st.cfg.care;$('a_key').value=sessionKey;try{$('a_rem').checked=!!localStorage.getItem('ttv.key')}catch(e){}}
+function renderQ(){
+ $('qTab').tBodies[0].innerHTML=st.qs.map(q=>`<tr data-id="${q.id}"><td><input data-k="q" value="${esc(q.q)}" aria-label="Question number"></td><td><input data-k="max" type="number" min="0" step="0.5" value="${esc(q.max)}" aria-label="Max marks"></td><td><input data-k="cos" value="${esc(q.cos)}" aria-label="CO mapping"></td><td><input data-k="bl" value="${esc(q.bl)}" placeholder="L3" aria-label="Bloom level"></td><td><textarea data-k="text" rows="2" aria-label="Question text">${esc(q.text)}</textarea></td><td><textarea data-k="rub" rows="2" aria-label="Marking scheme">${esc(q.rub)}</textarea></td><td><button data-del="${q.id}" aria-label="Delete question" style="min-height:36px;padding:4px 10px">×</button></td></tr>`).join('');
+ renderQmeta()}
+function renderQmeta(){$('qTot').textContent=`${st.qs.length} questions · ${maxTot()} marks · ${allCOs().join(', ')||'no COs yet'}`;
+ $('coList').innerHTML=allCOs().map(co=>`<label class="f" style="margin-bottom:8px">${esc(co)}<input data-co="${esc(co)}" value="${esc(st.coText[co]||'')}" placeholder="Statement of ${esc(co)}"></label>`).join('')||'<p class="hint">Map questions to COs above.</p>'}
+$('qTab').addEventListener('input',e=>{const tr=e.target.closest('tr');if(!tr)return;const q=st.qs.find(x=>x.id===tr.dataset.id);const k=e.target.dataset.k;q[k]=k==='max'?Math.max(0,+e.target.value||0):e.target.value;save();renderQmeta()});
+$('qTab').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;if(st.qs.length<=1)return;st.qs=st.qs.filter(q=>q.id!==id);save();renderQ()});
+$('bAddQ').onclick=()=>{const last=st.qs[st.qs.length-1];st.qs.push({id:uid(),q:String(st.qs.length+1),max:last?last.max:5,cos:last?last.cos:'CO1',bl:'',text:'',rub:''});save();renderQ()};
+$('coList').addEventListener('input',e=>{const co=e.target.dataset.co;if(co){st.coText[co]=e.target.value;save()}});
+[['c_code','code'],['c_name','name'],['c_prog','prog'],['c_test','test'],['c_date','date'],['c_fac','fac']].forEach(([id,k])=>$(id).addEventListener('input',e=>{st.course[k]=e.target.value;save();head()}));
+[['g_thr','thr'],['g_l3','l3'],['g_l2','l2'],['g_l1','l1'],['g_tgt','tgt']].forEach(([id,k])=>$(id).addEventListener('input',e=>{st.cfg[k]=+e.target.value||0;save()}));
+$('a_model').addEventListener('input',e=>{st.cfg.model=e.target.value.trim();save()});
+$('a_care').addEventListener('change',e=>{st.cfg.care=e.target.checked;save()});
+$('g_blind').addEventListener('change',e=>{st.cfg.blind=e.target.checked;save()});
+$('a_key').addEventListener('input',e=>{sessionKey=e.target.value.trim();try{if($('a_rem').checked)localStorage.setItem('ttv.key',sessionKey)}catch(x){}renderAiState()});
+$('a_rem').addEventListener('change',e=>{try{e.target.checked?localStorage.setItem('ttv.key',sessionKey):localStorage.removeItem('ttv.key')}catch(x){}});
+$('fQP').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;await delPages('qp:',st.qp);let n=0;try{for(const f of fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})))for(const b of await fileToPages(f))await putPage('qp:'+(n++),b);st.qp=n;save();qpInfo();msg('Question paper added ('+n+' page'+(n>1?'s':'')+').')}catch(err){msg('Could not read the question paper: '+err.message)}e.target.value=''});
+$('bQPclr').onclick=async()=>{await delPages('qp:',st.qp);st.qp=0;save();qpInfo()};
+function qpInfo(){$('qpInfo').textContent=st.qp?st.qp+' page(s) uploaded':'Not uploaded';$('bQPclr').hidden=!st.qp}
+function head(){$('hsub').textContent=[st.course.code,st.course.name,st.course.test].filter(Boolean).join(' · ')||'Upload answer scripts, let AI propose marks, verify, and export question-wise marks with CO attainment.'}
+
+/* ---------- students ---------- */
+const stLabel={none:['No script','p-none'],up:['Not marked','p-up'],ai:['Marked · to confirm','p-ai'],verified:['Verified','p-ver']};
+const status=s=>s.status||'none';
+const code=s=>'S'+String(st.students.indexOf(s)+1).padStart(3,'0');
+const who=s=>st.cfg.blind?code(s):s.usn;
+const whoName=s=>st.cfg.blind?'':s.name;
+function renderStudents(){
+ $('sCount').textContent=st.students.length;
+ $('sTab').tBodies[0].innerHTML=st.students.map((s,i)=>{const [l,c]=stLabel[status(s)];return`<tr data-id="${s.id}"><td>${i+1}</td><td><input data-k="usn" value="${esc(s.usn)}" aria-label="USN" style="width:140px"></td><td><input data-k="name" value="${esc(s.name)}" aria-label="Name"></td><td>${s.pages||0}</td><td><span class="pill ${c}">${l}</span></td><td><div class="row"><label style="display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:13px;cursor:pointer">${s.pages?'Add pages':'Upload'}<input type="file" data-up="${s.id}" accept=".pdf,image/*" multiple hidden></label>${s.pages?`<button data-open="${s.id}" style="min-height:36px;font-size:13px">Value</button><button data-clr="${s.id}" style="min-height:36px;font-size:13px">Clear pages</button>`:''}<button data-rm="${s.id}" aria-label="Remove student" style="min-height:36px;font-size:13px">×</button></div></td></tr>`}).join('')||'<tr><td colspan="6" class="hint">No students yet – paste a class list or drop the scripts above.</td></tr>'}
+$('bAddS').onclick=()=>{const lines=$('paste').value.split(/\n/).map(l=>l.trim()).filter(Boolean);let n=0;
+ for(const l of lines){const [usn,...rest]=l.split(/\t|,|;/).map(x=>x.trim());if(!usn||/^usn$/i.test(usn))continue;if(st.students.some(s=>s.usn.toUpperCase()===usn.toUpperCase()))continue;st.students.push({id:uid(),usn:usn.toUpperCase(),name:rest.join(' ').trim(),pages:0,status:'none',marks:{}});n++}
+ $('paste').value='';save();renderStudents();msg(n+' student(s) added.')};
+async function addFilesTo(s,files){files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));let n=s.pages||0;for(const f of files){for(const b of await fileToPages(f))await putPage(s.id+':'+(n++),b)}s.pages=n;if(status(s)==='none')s.status='up';save()}
+async function bulk(files){
+ const groups=new Map();
+ for(const f of files){const stem=f.name.replace(/\.[^.]+$/,'');const m=st.students.find(s=>stem.toUpperCase().startsWith(s.usn.toUpperCase())&&s.usn);
+  const key=m?m.id:stem.replace(/[_\-\s](p(age)?)?\d+$/i,'').toUpperCase();if(!groups.has(key))groups.set(key,{s:m,files:[]});groups.get(key).files.push(f)}
+ let done=0,total=files.length;$('upProg').textContent='Reading files…';
+ for(const [key,g] of groups){let s=g.s;if(!s){s={id:uid(),usn:key,name:'',pages:0,status:'none',marks:{}};st.students.push(s)}
+  try{await addFilesTo(s,g.files)}catch(err){msg(`Could not read files for ${s.usn}: ${err.message}`)}done+=g.files.length;$('upProg').textContent=`Read ${done} of ${total} files`;renderStudents()}
+ $('upProg').textContent=`${total} file(s) added for ${groups.size} student(s).`}
+$('fBulk').addEventListener('change',e=>{bulk([...e.target.files]);e.target.value=''});
+const dz=$('drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',e=>bulk([...e.dataTransfer.files].filter(f=>/pdf|image/.test(f.type)||/\.(pdf|jpe?g|png)$/i.test(f.name))));
+$('sTab').addEventListener('input',e=>{const tr=e.target.closest('tr');const s=st.students.find(x=>x.id===tr?.dataset.id);if(!s)return;s[e.target.dataset.k]=e.target.dataset.k==='usn'?e.target.value.toUpperCase():e.target.value;save()});
+$('sTab').addEventListener('change',async e=>{const id=e.target.dataset.up;if(!id)return;const s=st.students.find(x=>x.id===id);try{await addFilesTo(s,[...e.target.files]);msg(`${s.usn}: ${s.pages} page(s).`)}catch(err){msg('Could not read the file: '+err.message)}renderStudents()});
+$('sTab').addEventListener('click',async e=>{const t=e.target;const s=st.students.find(x=>x.id===(t.dataset.open||t.dataset.clr||t.dataset.rm));if(!s)return;
+ if(t.dataset.open){cur=s.id;go('value')}
+ if(t.dataset.clr){await delPages(s.id+':',s.pages);s.pages=0;if(s.status!=='verified')s.status=Object.keys(s.marks||{}).length?s.status:'none';save();renderStudents()}
+ if(t.dataset.rm){await delPages(s.id+':',s.pages||0);st.students=st.students.filter(x=>x!==s);save();renderStudents()}});
+
+/* ---------- valuation ---------- */
+let pageIx=0,urlCache=[];
+function vSummary(){const n=st.students.length,v=st.students.filter(s=>s.status==='verified').length,a=st.students.filter(s=>s.status==='ai').length,u=st.students.filter(s=>s.status==='up').length;
+ $('vSum').textContent=`${v} verified · ${a} marked, waiting for you to confirm · ${u} not marked yet · ${n} students`;$('vBar').style.width=(n?v/n*100:0)+'%'}
+function renderVList(){$('vList').innerHTML=st.students.map(s=>{const [l,c]=stLabel[status(s)];return`<li><button data-s="${s.id}" aria-current="${s.id===cur}"><span>${esc(who(s))}<span class="fb">${esc(whoName(s))}</span></span><span class="pill ${c}">${status(s)==='verified'?(s.absent?'Absent':studentTotal(s)+'/'+maxTot()):({ai:'To confirm',up:'Unmarked',none:'No script'})[status(s)]}</span></button></li>`}).join('')||'<li class="hint" style="padding:8px">No students yet.</li>';vSummary()}
+$('vList').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(b){cur=b.dataset.s;pageIx=0;renderVPane();renderVList()}});
+let paneTok=0;
+async function renderVPane(){
+ const s=st.students.find(x=>x.id===cur);const P=$('vPane');
+ if(!s){P.innerHTML='<p class="hint">Choose a student on the left.</p>';return}
+ const tok=++paneTok;
+ const blob=s.pages?await getPage(s.id+':'+Math.min(pageIx,s.pages-1)):null;
+ if(tok!==paneTok)return;
+ urlCache.forEach(u=>URL.revokeObjectURL(u));urlCache=[];
+ const url=blob?URL.createObjectURL(blob):'';if(url)urlCache.push(url);
+ const e=engine();const [l,c]=stLabel[status(s)];const ver=s.status==='verified';
+ const hasAI=st.qs.some(q=>s.marks?.[q.id]?.ai!==undefined);
+ P.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><div><h2 style="margin:0">${esc(who(s))} <span style="font-weight:600;color:var(--mut)">${esc(whoName(s))}</span></h2><span class="pill ${c}">${s.absent?'Absent':l}</span>${!st.cfg.blind&&s.usnSeen&&s.usnSeen.toUpperCase()!==s.usn?` <span class="pill" style="background:light-dark(#fde8e7,#3a1614);color:var(--bad)">USN on script reads ${esc(s.usnSeen)}</span>`:''}</div>
+  <div class="row"><button class="acc" id="bAi1" ${e==='none'||!s.pages||busy?'disabled':''} title="${e==='none'?'Set up AI marking in step 1':!s.pages?'Upload the script first':''}">${hasAI?'AI re-mark':'AI-mark this script'}</button></div></div>
+ <p id="vErr" role="alert" style="margin:0 0 8px;font-size:14px;font-weight:600;color:var(--bad)">${s.aiErr?esc(s.aiErr):''}</p>
+ <div class="view"><div>${s.pages?`<div class="pager" role="group" aria-label="Pages">${Array.from({length:s.pages},(_,i)=>`<button data-pg="${i}" aria-pressed="${i===pageIx}">Page ${i+1}</button>`).join('')}</div>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="pimg" src="${url}" alt="Page ${pageIx+1} of script ${esc(who(s))}"></a>`:'<p class="hint">This page is not stored in this browser – upload the script again in step 2.</p>'}`:'<p class="hint">No script uploaded. Upload it in step 2, or type the marks while looking at the paper.</p>'}</div>
+ <div><div class="scroll"><table class="t mt"><thead><tr><th>Q</th><th>CO</th><th>AI proposal</th><th>Final mark</th><th>NA</th></tr></thead><tbody>${st.qs.map(q=>{const m=s.marks?.[q.id]||{};const ai=m.ai===undefined?'–':m.ai;const conf=m.conf!==undefined&&m.ai!=='NA'?` <span class="conf" style="color:${m.conf<.6?'var(--bad)':m.conf<.8?'var(--warn)':'var(--ok)'}">${Math.round(m.conf*100)}% sure</span>`:'';const na=m.m==='NA';
+   return`<tr data-q="${q.id}"><td><b>${esc(qLab(q))}</b><span class="fb">/${q.max}</span></td><td>${esc(q.cos)}</td><td>${esc(ai)}${conf}${m.fb?`<span class="fb">${esc(m.fb)}</span>`:''}</td><td><input class="mk" type="text" inputmode="decimal" autocomplete="off" value="${na||m.m===null||m.m===undefined?'':esc(m.m)}" ${na||ver?'disabled':''} aria-label="Final mark for ${esc(qLab(q))}, out of ${q.max}" style="width:74px"><span class="fb ebad" style="color:var(--bad)"></span></td><td><input type="checkbox" ${na?'checked':''} ${ver?'disabled':''} aria-label="${esc(qLab(q))} not attempted"></td></tr>`}).join('')}</tbody><tfoot><tr><th colspan="3">Total</th><th id="vTot">${studentTotal(s)} / ${maxTot()}</th><th></th></tr></tfoot></table></div>
+ ${s.aiNote?`<p class="hint">AI note: ${esc(s.aiNote)}</p>`:''}
+ <p id="vHint" class="hint" style="color:var(--bad);font-weight:600" aria-live="polite"></p>
+ <div class="row">${ver?`<button id="bReopen">Reopen to change marks</button>`:`<button class="pri" id="bVer">Confirm marks</button>${hasAI?'<button id="bUseAI">Copy AI marks to final</button>':''}<button id="bAbs">Mark absent</button>`}<button id="bNext">Next script →</button></div>
+ <p class="hint">Type a mark and press Enter to move to the next question. Marks go up in steps of 0.5 and cannot exceed the maximum.</p></div></div>`;
+ P.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{pageIx=+b.dataset.pg;renderVPane()});
+ const tb=P.querySelector('tbody');
+ const touch=()=>{if(s.status==='none'||s.status==='up')s.status='ai';$('vTot').textContent=studentTotal(s)+' / '+maxTot();save();renderVList()};
+ const setMark=(inp,final)=>{const tr=inp.closest('tr');const q=st.qs.find(x=>x.id===tr.dataset.q);s.marks=s.marks||{};const m=s.marks[q.id]=s.marks[q.id]||{};const err=tr.querySelector('.ebad');const t=inp.value.trim().replace(',','.');
+  if(t===''){m.m=null;m.edited=true;err.textContent='';inp.style.borderColor='';touch();return true}
+  const v=Number(t);
+  if(!isFinite(v)||v<0){err.textContent='Not a number';inp.style.borderColor='var(--bad)';return false}
+  if(v>+q.max){err.textContent='More than max '+q.max;inp.style.borderColor='var(--bad)';return false}
+  const vv=Math.min(+q.max,Math.round(v*2)/2);m.m=vv;$('vHint').textContent='';m.edited=true;err.textContent='';inp.style.borderColor='';if(final&&String(vv)!==t)inp.value=vv;touch();return true};
+ tb.addEventListener('input',ev=>{if(ev.target.classList.contains('mk'))setMark(ev.target,false)});
+ tb.addEventListener('change',ev=>{const t=ev.target;if(t.classList.contains('mk')){setMark(t,true);return}
+  if(t.type==='checkbox'){const tr=t.closest('tr');const q=st.qs.find(x=>x.id===tr.dataset.q);s.marks=s.marks||{};const m=s.marks[q.id]=s.marks[q.id]||{};const mk=tr.querySelector('.mk');
+   m.m=t.checked?'NA':null;m.edited=true;mk.disabled=t.checked;mk.value='';tr.querySelector('.ebad').textContent='';touch()}});
+ tb.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('mk')){ev.preventDefault();setMark(ev.target,true);const all=[...tb.querySelectorAll('.mk:not(:disabled)')];const i=all.indexOf(ev.target);(all[i+1]||$('bVer'))?.focus()}});
+ const bv=$('bVer');if(bv)bv.onclick=()=>{tb.querySelectorAll('.mk:not(:disabled)').forEach(i=>setMark(i,true));
+  const bad=[...tb.querySelectorAll('.ebad')].filter(x=>x.textContent).length;if(bad){$('vHint').textContent='Fix the marks shown in red first.';return}
+  const missing=st.qs.filter(q=>fin(s,q)===null).map(qLab);if(missing.length){$('vHint').textContent='Enter a mark or tick NA for Q'+missing.join(', Q');return}
+  s.status='verified';s.absent=false;save();renderVList();
+  if(st.students.length&&st.students.every(x=>x.status==='verified')){msg('All scripts are valued – download the Excel in step 4.');go('results')}else next()};
+ const ba=$('bAbs');if(ba)ba.onclick=()=>{s.marks=s.marks||{};for(const q of st.qs){const m=s.marks[q.id]=s.marks[q.id]||{};m.m='NA';m.edited=true}s.absent=true;s.status='verified';save();renderVList();msg(`${who(s)} marked absent (left out of CO attainment).`);next()};
+ const bu=$('bUseAI');if(bu)bu.onclick=()=>{for(const q of st.qs){const m=s.marks?.[q.id];if(m&&m.ai!==undefined){m.m=m.ai;m.edited=false}}if(s.status!=='verified')s.status='ai';save();renderVPane();renderVList()};
+ const br=$('bReopen');if(br)br.onclick=()=>{s.status='ai';s.absent=false;save();renderVPane();renderVList()};
+ $('bNext').onclick=next;
+ const b1=$('bAi1');if(b1)b1.onclick=async()=>{if(busy)return;busy=true;b1.disabled=true;b1.textContent='Marking… (can take a minute)';s.aiErr='';$('vErr').textContent='';
+  try{await aiMark(s);if(!s.aiErr)msg(`${who(s)}: AI marks ready – check them and confirm.`)}catch(err){s.aiErr=errText(err);save()}
+  busy=false;renderVPane();renderVList()};
+}
+function next(){const i=st.students.findIndex(x=>x.id===cur);const rest=[...st.students.slice(i+1),...st.students.slice(0,i)];const n=rest.find(x=>x.status!=='verified')||st.students[(i+1)%st.students.length];if(n){cur=n.id;pageIx=0;renderVPane();renderVList()}}
+$('bAiAll').onclick=async()=>{if(busy)return;const todo=st.students.filter(s=>s.pages&&(s.status==='up'||s.status==='none'));if(!todo.length){msg('Every uploaded script already has marks.');return}
+ busy=true;stopFlag=false;$('bStop').hidden=false;$('bAiAll').disabled=true;let k=0,fail=0,halt='';
+ for(const s of todo){if(stopFlag)break;$('aiProg').textContent=`Marking ${who(s)} (${++k} of ${todo.length})…`;try{await aiMark(s);if(s.aiErr)fail++}catch(err){fail++;s.aiErr=errText(err);save();msg(`${who(s)}: ${s.aiErr}`);if(['not_granted','rate_limited','sampling_disabled'].includes(err?.code)||/key|auth|401|credit/i.test(err?.message||'')){halt=s.aiErr;break}}renderVList();if(s.id===cur)renderVPane()}
+ $('aiProg').textContent=stopFlag?'Stopped.':halt?`Stopped after ${k} of ${todo.length}: ${halt} Fix this, then click the button again to continue.`:`Done: ${k-fail} script(s) AI-marked${fail?`, ${fail} failed`:''}. Now check each one and confirm.`;
+ busy=false;$('bStop').hidden=true;renderAiState();renderVList();renderVPane()};
+$('bStop').onclick=()=>{stopFlag=true;ctl?.abort()};
+
+/* ---------- results ---------- */
+function renderResults(){
+ const R=compute(),inc=st.students.filter(s=>s.status==='ai'||s.status==='verified'),ver=st.students.filter(s=>s.status==='verified').length,mt=maxTot();
+ const avg=inc.length?inc.reduce((a,s)=>a+studentTotal(s),0)/inc.length:0;
+ $('doneBanner').hidden=!(st.students.length&&ver===st.students.length);
+ $('kpis').innerHTML=[[`${ver}/${st.students.length}`,'scripts verified'],[`${r1(avg)}/${mt}`,'class average'],[`${R.filter(r=>r.met).length}/${R.length}`,'COs at target level'],[inc.length?`${r1(Math.max(...inc.map(studentTotal)))}`:'–','highest total']].map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+ const c=st.cfg;$('coRule').textContent=`A student attains a CO at ${c.thr}% of that CO's marks. Level 3 if ≥${c.l3}% of students attain it, level 2 if ≥${c.l2}%, level 1 if ≥${c.l1}%. Target level ${c.tgt}.${ver<st.students.length?` Includes ${inc.length-ver} script(s) not yet verified.`:''}`;
+ $('coBars').innerHTML=R.map(r=>`<div class="cobar"><b>${esc(r.co)}</b><div class="cotrack" title="${r1(r.pctS)}% of students attained"><i style="width:${Math.min(100,r.pctS)}%;background:${r.met?'var(--ok)':'var(--mag2)'}"></i><s style="left:${c.l1}%"></s><s style="left:${c.l2}%"></s><s style="left:${c.l3}%"></s></div><span>${r1(r.pctS)}% · level ${r.lvl} ${r.met?'✓':'✗'}</span></div>`).join('')||'<p class="hint">Map questions to COs in step 1.</p>';
+ $('coTab').innerHTML=`<thead><tr><th>CO</th><th>Questions</th><th>Max marks</th><th>Class avg %</th><th>Students</th><th>≥ ${c.thr}%</th><th>% students</th><th>Level</th><th>Target met</th></tr></thead><tbody>${R.map(r=>`<tr><td><b>${esc(r.co)}</b></td><td>${esc(r.qs.map(q=>q.q).join(', '))}</td><td>${r.max}</td><td>${r1(r.avg)}</td><td>${r.att}</td><td>${r.ok}</td><td>${r1(r.pctS)}</td><td>${r.lvl}</td><td>${r.met?'Yes':'No'}</td></tr>`).join('')}</tbody>`;
+ const qh=st.qs.map(q=>`<th>${esc(q.q)}<span class="fb">/${q.max} · ${esc(q.cos)}</span></th>`).join('');
+ $('mTab').innerHTML=`<thead><tr><th>USN</th><th>Name</th>${qh}<th>Total /${mt}</th><th>Status</th></tr></thead><tbody>${st.students.map(s=>`<tr><td>${esc(s.usn)}</td><td>${esc(s.name)}</td>${st.qs.map(q=>{const v=fin(s,q);return`<td>${v===null?'–':esc(v)}</td>`}).join('')}<td><b>${studentTotal(s)}</b></td><td><span class="pill ${stLabel[status(s)][1]}">${stLabel[status(s)][0]}</span></td></tr>`).join('')}</tbody>`;
+}
+async function excel(){
+ if(!window.XLSX){msg('The Excel writer did not load – check the internet connection.');return}
+ const R=compute(),c=st.course,g=st.cfg,mt=maxTot(),wb=XLSX.utils.book_new();
+ const info=[['Course code',c.code],['Course title',c.name],['Programme / semester',c.prog],['Test',c.test],['Date',c.date],['Faculty',c.fac],['Students',st.students.length],['Scripts verified',st.students.filter(s=>s.status==='verified').length],['Maximum marks',mt],[],['CO attainment rule'],['Student attains a CO at (% of CO marks)',g.thr],['Level 3 if % of students ≥',g.l3],['Level 2 if % of students ≥',g.l2],['Level 1 if % of students ≥',g.l1],['Target level',g.tgt],[],['NA = question not attempted; excluded from that student\'s CO percentage.'],['Generated',new Date().toLocaleString()]];
+ const ws0=XLSX.utils.aoa_to_sheet(info);ws0['!cols']=[{wch:42},{wch:40}];XLSX.utils.book_append_sheet(wb,ws0,'Course');
+ const hdr=['Sl','Script code','USN','Name',...st.qs.map(q=>`Q${q.q} (${q.max}) ${q.cos}`),`Total (${mt})`,'Percent','Status'];
+ const rows=st.students.map((s,i)=>{const t=studentTotal(s);return[i+1,code(s),s.usn,s.name,...st.qs.map(q=>{const v=fin(s,q);return v===null?'':v}),t,mt?r2(t/mt*100):0,stLabel[status(s)][0]]});
+ const inc=st.students.filter(s=>s.status==='ai'||s.status==='verified');
+ const stat=(f,lab)=>['','',lab,'',...st.qs.map(q=>{const v=inc.map(s=>fin(s,q)).filter(x=>typeof x==='number');return v.length?r2(f(v)):''}),'','',''];
+ const marks=[hdr,...rows,[],['','','Maximum','',...st.qs.map(q=>+q.max),mt,'',''],stat(v=>v.reduce((a,b)=>a+b,0)/v.length,'Average'),stat(v=>Math.max(...v),'Highest'),stat(v=>Math.min(...v),'Lowest'),['','','Attempted by','',...st.qs.map(q=>inc.filter(s=>typeof fin(s,q)==='number').length),'','','']];
+ const ws1=XLSX.utils.aoa_to_sheet(marks);ws1['!cols']=[{wch:5},{wch:10},{wch:14},{wch:24},...st.qs.map(()=>({wch:12})),{wch:11},{wch:9},{wch:18}];XLSX.utils.book_append_sheet(wb,ws1,'Marks');
+ const ws2=XLSX.utils.aoa_to_sheet([['Question','Max marks','CO(s)','Bloom level','Question text','Marking scheme'],...st.qs.map(q=>[q.q,+q.max,q.cos,q.bl,q.text,q.rub])]);ws2['!cols']=[{wch:10},{wch:10},{wch:10},{wch:10},{wch:60},{wch:60}];XLSX.utils.book_append_sheet(wb,ws2,'CO_Mapping');
+ const ws3=XLSX.utils.aoa_to_sheet([['CO','Statement','Questions','Max marks','Class average %','Students assessed',`Students ≥ ${g.thr}%`,'% of students','Attainment level',`Target level`,'Target met'],...R.map(r=>[r.co,st.coText[r.co]||'',r.qs.map(q=>q.q).join(', '),r.max,r2(r.avg),r.att,r.ok,r2(r.pctS),r.lvl,g.tgt,r.met?'Yes':'No'])]);ws3['!cols']=[{wch:7},{wch:50},{wch:14},{wch:10},{wch:14},{wch:14},{wch:14},{wch:12},{wch:14},{wch:12},{wch:10}];XLSX.utils.book_append_sheet(wb,ws3,'CO_Attainment');
+ const ws4=XLSX.utils.aoa_to_sheet([['USN','Name',...R.map(r=>r.co+' %'),...R.map(r=>r.co+` attained (≥${g.thr}%)`)],...st.students.map(s=>[s.usn,s.name,...R.map(r=>r.per[s.id]===undefined?'':r2(r.per[s.id])),...R.map(r=>r.per[s.id]===undefined?'':(r.per[s.id]>=g.thr?'Y':'N'))])]);XLSX.utils.book_append_sheet(wb,ws4,'Student_CO');
+ const rem=[['USN','Question','Max','AI marks','Final marks','Changed by teacher','AI confidence','AI feedback']];for(const s of st.students)for(const q of st.qs){const m=s.marks?.[q.id];if(!m||m.ai===undefined)continue;rem.push([s.usn,q.q,+q.max,m.ai,m.m??'',(String(m.m)!==String(m.ai))?'Yes':'No',m.conf!==undefined?r2(m.conf):'',m.fb||''])}
+ const ws5=XLSX.utils.aoa_to_sheet(rem);ws5['!cols']=[{wch:14},{wch:9},{wch:6},{wch:9},{wch:11},{wch:16},{wch:12},{wch:80}];XLSX.utils.book_append_sheet(wb,ws5,'AI_Remarks');
+ const name=([c.code,c.test].filter(Boolean).join('_')||'Term_test').replace(/[^\w\-]+/g,'_')+'_marks_CO.xlsx';
+ const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});await saveFile(name,new Uint8Array(buf),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+async function saveFile(name,data,type){
+ if(dl){try{await dl.save({filename:name,data});msg('Saved '+name+'.');return}catch(e){if(e?.code==='declined'){msg('Download cancelled.');return}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);msg('Downloaded '+name+'.')}
+$('bXls').onclick=excel;$('bXls2').onclick=excel;
+
+/* ---------- project ---------- */
+$('bSave').onclick=()=>{const name=([st.course.code,st.course.test].filter(Boolean).join('_')||'valuation').replace(/[^\w\-]+/g,'_')+'_project.json';saveFile(name,JSON.stringify(st,null,1),'application/json')};
+$('fProj').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.qs||!j.students)throw new Error('not a project file');st=Object.assign(blank(),j);save();all();msg('Project opened. Upload the scripts again on this computer if you need to view them.')}catch(err){msg('Could not open: '+err.message)}e.target.value=''});
+$('bNew').onclick=async()=>{if(!confirmBox('Start a new project? Save this one first if you need it.'))return;for(const s of st.students)await delPages(s.id+':',s.pages||0);await delPages('qp:',st.qp);st=blank();cur=null;save();all();go('setup')};
+let armed=0;function confirmBox(t){if(Date.now()-armed<4000){armed=0;return true}armed=Date.now();msg(t+' Click again to confirm.');return false}
+
+/* ---------- demo ---------- */
+const DQ_=0;const DQ=[['1a',2,'CO1','L1',"State Hooke's law.",'2 marks: stress is proportional to strain within the elastic limit (1), with the constant being Young\'s modulus E = σ/ε (1).'],
+['1b',3,'CO1','L2','Distinguish between ductile and brittle materials with one example each.','1 mark: ductile shows large plastic deformation before fracture; 1 mark: brittle fractures with little deformation; 1 mark: correct examples (e.g. mild steel / cast iron).'],
+['2',5,'CO2','L3','A steel rod 2 m long and 20 mm in diameter carries an axial pull of 50 kN. E = 200 GPa. Find the stress, strain and elongation.','Area 314.16 mm² (1); stress 159.2 MPa (1.5); strain 7.96×10⁻⁴ (1); elongation 1.59 mm (1.5). Deduct 0.5 for missing units.'],
+['3',5,'CO2','L3','A steel rod 3 m long is held between rigid supports and heated by 40 °C. α = 12×10⁻⁶ /°C, E = 200 GPa. Find the thermal stress.','Free expansion αLΔT = 1.44 mm (2); thermal stress = EαΔT = 96 MPa compressive (2); nature compressive stated (1).'],
+['4',5,'CO3','L4','A simply supported beam of span 4 m carries a central point load of 10 kN. Draw the SFD and BMD and find the maximum bending moment.','Reactions 5 kN each (1); SFD with ±5 kN (1.5); BMD triangular (1); Mmax = WL/4 = 10 kN·m at mid-span (1.5).']];
+const DS=[['1MS23ME001','Aditi Rao',[2,3,5,4.5,5]],['1MS23ME002','Bharath Kumar',[2,2,4,3,3.5]],['1MS23ME003','Chaitra N',[1,2,3.5,'NA',2]],['1MS23ME004','Deepak S',[2,3,4.5,5,4]],['1MS23ME005','Esha Patil',[1,1.5,2,2,1.5]],['1MS23ME006','Farhan Ali',[2,2.5,5,4,4.5]],['1MS23ME007','Gowri M',[2,3,3,2.5,'NA']],['1MS23ME008','Harsha V',[1.5,2,4,3.5,3]]];
+const DA={'1MS23ME009':['Ishaan Gupta',[['Q1a. Hookes law: within elastic limit stress is directly proportional to strain. σ = E ε where E is Youngs modulus.'],['Q1b. Ductile material can be drawn into wires and shows large plastic deformation before breaking eg mild steel. Brittle material breaks suddenly with very little deformation eg cast iron, glass.'],['Q2. A = π/4 × 20² = 314.16 mm²','σ = P/A = 50000/314.16 = 159.15 N/mm²','ε = σ/E = 159.15/200000 = 7.96 × 10⁻⁴','δ = ε L = 7.96×10⁻⁴ × 2000 = 1.59 mm'],['Q3. δ = α L ΔT = 12×10⁻⁶ × 3000 × 40 = 1.44 mm','σ = E α ΔT = 200000 × 12×10⁻⁶ × 40 = 96 N/mm² (compressive)'],['Q4. RA = RB = 5 kN','SF: +5 kN from A to C, −5 kN from C to B','BM max at centre = WL/4 = 10×4/4 = 10 kN m','[SFD: rectangle +5 / −5]   [BMD: triangle, peak 10 at centre]']]],
+ '1MS23ME010':['Jyothi K',[['Q1a. Stress is proportional to strain.'],['Q1b. Ductile materials are soft and brittle are hard. Ex: copper.'],['Q2. A = π d² = 3.14 × 400 = 1256 mm²','stress = 50000/1256 = 39.8 MPa','strain = 39.8/200000 = 1.99 × 10⁻⁴'],['Q4. Reactions = 5 kN each.','Max BM = W L /4 = 10 kN m','(no diagrams drawn)']]],
+ '1MS23ME011':['Kiran Shetty',[['Q2. Area = 314 mm²','σ = 50 × 10³ / 314 = 159.2 MPa','strain = σ/E = 159.2 / 200 = 0.796','elongation = 0.796 × 2 = 1.59 m'],['Q3. Thermal stress = α ΔT E = 12×10⁻⁶ × 40 × 200 × 10³ = 96 MPa','It is tensile.'],['Q1a. Hooke\'s law states that stress ∝ strain up to elastic limit, σ = Eε.'],['Q4. RA = RB = 10/2 = 5 kN. Max BM at mid span = 5 × 2 = 10 kNm.','SFD: +5 to −5 at centre. BMD: zero at supports, 10 at centre.']]]};
+async function demoPages(usn,name,blocks){
+ try{await document.fonts.load('40px Caveat')}catch(e){}
+ const W=1240,H=1754,pages=[];let c,x,y;
+ const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fffefb';x.fillRect(0,0,W,H);x.strokeStyle='#c9d7ee';x.lineWidth=1.5;for(let yy=200;yy<H-60;yy+=58){x.beginPath();x.moveTo(60,yy);x.lineTo(W-60,yy);x.stroke()}x.strokeStyle='#e8a0a0';x.beginPath();x.moveTo(150,0);x.lineTo(150,H);x.stroke();x.fillStyle='#1f3a93';x.font='500 44px Caveat, cursive';x.fillText(`USN: ${usn}     Name: ${name}     Page ${pages.length+1}`,170,140);y=250};
+ const flush=async()=>pages.push(await toJpeg(c));
+ newPage();x.font='500 40px Caveat, cursive';
+ for(const blk of blocks){for(const line of blk){const words=line.split(' ');let ln='';for(const w of words){const t=ln?ln+' '+w:w;if(x.measureText(t).width>W-260){x.fillText(ln,170,y);y+=58;ln=w;if(y>H-100){await flush();newPage();x.font='500 40px Caveat, cursive'}}else ln=t}if(ln){x.fillText(ln,170,y);y+=58}if(y>H-100){await flush();newPage();x.font='500 40px Caveat, cursive'}}y+=40;if(y>H-140){await flush();newPage();x.font='500 40px Caveat, cursive'}}
+ await flush();return pages}
+$('bDemo').onclick=async()=>{if(st.students.length&&!confirmBox('Replace the current project with the demo course?'))return;
+ for(const s of st.students)await delPages(s.id+':',s.pages||0);
+ st=blank();st.course={code:'ME23301',name:'Strength of Materials',prog:'B.Tech Mechanical · Sem 3',test:'Term Test 1',date:new Date().toISOString().slice(0,10),fac:'Demo Faculty'};
+ st.qs=DQ.map(([q,max,cos,bl,text,rub])=>({id:uid(),q,max,cos,bl,text,rub}));st.coText={CO1:'Explain the basic concepts of stress, strain and material behaviour.',CO2:'Analyse members under axial and thermal loads.',CO3:'Draw shear force and bending moment diagrams for beams.'};
+ for(const [usn,name,mk] of DS){const s={id:uid(),usn,name,pages:0,status:'verified',marks:{}};st.qs.forEach((q,i)=>{s.marks[q.id]={m:mk[i]}});st.students.push(s)}
+ msg('Preparing three sample handwritten scripts…');
+ for(const [usn,[name,blocks]] of Object.entries(DA)){const s={id:uid(),usn,name,pages:0,status:'up',marks:{}};const pgs=await demoPages(usn,name,blocks);for(let i=0;i<pgs.length;i++)await putPage(s.id+':'+i,pgs[i]);s.pages=pgs.length;st.students.push(s)}
+ save();all();msg('Demo loaded: 8 scripts already valued and 3 sample scripts ready for AI marking in step 3.');go('value')};
+
+/* ---------- nav ---------- */
+function go(t){tab=t;document.querySelectorAll('.step').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));['setup','students','value','results'].forEach(k=>$('t-'+k).hidden=k!==t);
+ if(t==='students')renderStudents();if(t==='value'){if(!cur||!st.students.find(s=>s.id===cur))cur=(st.students.find(s=>s.status!=='verified')||st.students[0])?.id;renderVList();renderVPane()}if(t==='results')renderResults();
+ try{history.replaceState(null,'','#'+t)}catch(e){}save()}
+$('steps').addEventListener('click',e=>{const b=e.target.closest('.step');if(b)go(b.dataset.t)});
+function all(){bindCourse();renderQ();qpInfo();head();renderAiState()}
+const hot=window.claude?.hot;
+const boot=d=>{try{const j=d&&d.st?d.st:JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.qs)st=Object.assign(blank(),j)}catch(e){}all();const h=(location.hash||'').slice(1);go(['setup','students','value','results'].includes(h)?h:(d?.tab||'setup'))};
+hot?.snapshot?.(()=>({st,tab}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
